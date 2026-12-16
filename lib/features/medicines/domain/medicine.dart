@@ -81,7 +81,7 @@ class Medicine {
     return parts.join(' • ');
   }
 
-  /// Matches search query against name, generic name, category, or barcode.
+  /// Matches search query against medicine details, barcode, or batch number.
   bool matchesQuery(String query) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return true;

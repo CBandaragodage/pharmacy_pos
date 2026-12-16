@@ -21,7 +21,14 @@ class ExpiryManagementPage extends ConsumerStatefulWidget {
 }
 
 class _ExpiryManagementPageState extends ConsumerState<ExpiryManagementPage> {
+  final _batchSearchCtrl = TextEditingController();
   _ExpiryFilter _filter = _ExpiryFilter.all;
+
+  @override
+  void dispose() {
+    _batchSearchCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -76,8 +83,12 @@ class _ExpiryManagementPageState extends ConsumerState<ExpiryManagementPage> {
             return getExpiryStatus(medicine.expiryDate) == ExpiryStatus.expired;
           }).length;
 
+          final batchQuery = _batchSearchCtrl.text.trim().toLowerCase();
           final filtered =
               medicines.where((medicine) {
+                if (!medicine.batchNumber.toLowerCase().contains(batchQuery)) {
+                  return false;
+                }
                 final status = getExpiryStatus(medicine.expiryDate);
                 return switch (_filter) {
                   _ExpiryFilter.all => true,
@@ -134,6 +145,26 @@ class _ExpiryManagementPageState extends ConsumerState<ExpiryManagementPage> {
                         ),
                       ),
                       const SizedBox(height: 16),
+                      TextField(
+                        controller: _batchSearchCtrl,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          labelText: 'Batch number',
+                          hintText: 'Search by batch number',
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          suffixIcon: _batchSearchCtrl.text.isNotEmpty
+                              ? IconButton(
+                                  tooltip: 'Clear batch search',
+                                  onPressed: () {
+                                    _batchSearchCtrl.clear();
+                                    setState(() {});
+                                  },
+                                  icon: const Icon(Icons.clear_rounded),
+                                )
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
@@ -179,7 +210,9 @@ class _ExpiryManagementPageState extends ConsumerState<ExpiryManagementPage> {
                           const Icon(Icons.event_available_outlined, size: 48),
                           const SizedBox(height: 12),
                           Text(
-                            _emptyMessage,
+                            _batchSearchCtrl.text.trim().isNotEmpty
+                                ? 'No batches match your search.'
+                                : _emptyMessage,
                             style: theme.textTheme.titleMedium,
                             textAlign: TextAlign.center,
                           ),
@@ -225,6 +258,7 @@ class _ExpiryMedicineCard extends StatelessWidget {
     final theme = Theme.of(context);
     final status = getExpiryStatus(medicine.expiryDate);
     final days = daysUntilExpiry(medicine.expiryDate);
+    final batchNumber = medicine.batchNumber.trim();
     final stockTone = medicine.isOutOfStock
         ? BadgeTone.danger
         : (medicine.isLowStock ? BadgeTone.warning : BadgeTone.success);
@@ -259,11 +293,12 @@ class _ExpiryMedicineCard extends StatelessWidget {
                   label: 'Stock: ${medicine.stockQuantity}',
                   tone: stockTone,
                 ),
-                if (medicine.batchNumber.isNotEmpty)
-                  StatusBadge(
-                    label: 'Batch ${medicine.batchNumber}',
-                    tone: BadgeTone.neutral,
-                  ),
+                StatusBadge(
+                  label: batchNumber.isNotEmpty
+                      ? 'Batch: $batchNumber'
+                      : 'Batch: Not set',
+                  tone: BadgeTone.neutral,
+                ),
                 StatusBadge(
                   label: 'Expiry: ${Formatters.date(medicine.expiryDate)}',
                   tone: BadgeTone.neutral,

@@ -12,6 +12,7 @@ import 'package:pharmacy_pos/features/auth/providers/auth_provider.dart';
 import 'package:pharmacy_pos/features/medicines/data/medicine_repository.dart';
 import 'package:pharmacy_pos/features/medicines/domain/medicine.dart';
 import 'package:pharmacy_pos/features/medicines/presentation/inventory_page.dart';
+import 'package:pharmacy_pos/features/medicines/presentation/expiry_management_page.dart';
 import 'package:pharmacy_pos/features/medicines/providers/medicine_provider.dart';
 import 'package:pharmacy_pos/features/pos/data/sales_repository.dart';
 import 'package:pharmacy_pos/features/pos/domain/sale.dart';
@@ -46,8 +47,7 @@ class _FakeAuthRepo implements AuthRepository {
   Future<AppUser> signIn({
     required String email,
     required String password,
-  }) async =>
-      user;
+  }) async => user;
 
   @override
   Future<void> signOut({String reason = 'MANUAL'}) async {}
@@ -70,8 +70,7 @@ class _FakeAdminRepo implements AdminRepository {
     required String fullName,
     required UserRole role,
     required bool isActive,
-  }) =>
-      throw UnimplementedError();
+  }) => throw UnimplementedError();
 }
 
 class _InMemoryStore implements MedicineRepository, SalesRepository {
@@ -83,9 +82,7 @@ class _InMemoryStore implements MedicineRepository, SalesRepository {
 
   @override
   Future<List<Medicine>> fetchMedicines({bool includeInactive = false}) async {
-    return medicines
-        .where((m) => includeInactive || m.isActive)
-        .toList();
+    return medicines.where((m) => includeInactive || m.isActive).toList();
   }
 
   @override
@@ -174,8 +171,9 @@ class _InMemoryStore implements MedicineRepository, SalesRepository {
       final med = medicines[idx];
       final lineTotal = med.unitPrice * line.quantity;
       subtotal += lineTotal;
-      medicines[idx] =
-          med.copyWith(stockQuantity: med.stockQuantity - line.quantity);
+      medicines[idx] = med.copyWith(
+        stockQuantity: med.stockQuantity - line.quantity,
+      );
       saleItems.add(
         SaleItem(
           id: 'si-${saleItems.length + 1}',
@@ -276,49 +274,49 @@ void main() {
   final now = DateTime.utc(2026, 6, 1);
 
   List<Medicine> seedMedicines() => [
-        Medicine(
-          id: 'med-1',
-          name: 'Panadol 500mg',
-          genericName: 'Paracetamol',
-          category: 'Analgesics',
-          barcode: '8901234560011',
-          dosageForm: 'Tablet',
-          strength: '500mg',
-          manufacturer: 'GSK',
-          batchNumber: 'PAN-01',
-          expiryDate: DateTime.now().add(const Duration(days: 180)),
-          unitPrice: 15.0,
-          costPrice: 10.0,
-          stockQuantity: 20,
-          reorderLevel: 5,
-          requiresPrescription: false,
-          isActive: true,
-          description: 'Pain reliever',
-          createdAt: now,
-          updatedAt: now,
-        ),
-        Medicine(
-          id: 'med-2',
-          name: 'Amoxil 500mg',
-          genericName: 'Amoxicillin',
-          category: 'Antibiotics',
-          barcode: '8901234560028',
-          dosageForm: 'Capsule',
-          strength: '500mg',
-          manufacturer: 'GSK',
-          batchNumber: 'AMX-02',
-          expiryDate: DateTime.now().add(const Duration(days: 180)),
-          unitPrice: 45.0,
-          costPrice: 30.0,
-          stockQuantity: 10,
-          reorderLevel: 3,
-          requiresPrescription: true,
-          isActive: true,
-          description: 'Antibiotic',
-          createdAt: now,
-          updatedAt: now,
-        ),
-      ];
+    Medicine(
+      id: 'med-1',
+      name: 'Panadol 500mg',
+      genericName: 'Paracetamol',
+      category: 'Analgesics',
+      barcode: '8901234560011',
+      dosageForm: 'Tablet',
+      strength: '500mg',
+      manufacturer: 'GSK',
+      batchNumber: 'PAN-01',
+      expiryDate: DateTime.now().add(const Duration(days: 180)),
+      unitPrice: 15.0,
+      costPrice: 10.0,
+      stockQuantity: 20,
+      reorderLevel: 5,
+      requiresPrescription: false,
+      isActive: true,
+      description: 'Pain reliever',
+      createdAt: now,
+      updatedAt: now,
+    ),
+    Medicine(
+      id: 'med-2',
+      name: 'Amoxil 500mg',
+      genericName: 'Amoxicillin',
+      category: 'Antibiotics',
+      barcode: '8901234560028',
+      dosageForm: 'Capsule',
+      strength: '500mg',
+      manufacturer: 'GSK',
+      batchNumber: 'AMX-02',
+      expiryDate: DateTime.now().add(const Duration(days: 180)),
+      unitPrice: 45.0,
+      costPrice: 30.0,
+      stockQuantity: 10,
+      reorderLevel: 3,
+      requiresPrescription: true,
+      isActive: true,
+      description: 'Antibiotic',
+      createdAt: now,
+      updatedAt: now,
+    ),
+  ];
 
   final adminUser = AppUser(
     id: 'uid-admin',
@@ -329,70 +327,69 @@ void main() {
     createdAt: now,
   );
 
-  testWidgets('POS checkout completes cash sale, shows receipt, and reduces stock',
-      (tester) async {
-    tester.view.physicalSize = const Size(1280, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
+  testWidgets(
+    'POS checkout completes cash sale, shows receipt, and reduces stock',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
 
-    final store = _InMemoryStore(seedMedicines());
+      final store = _InMemoryStore(seedMedicines());
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authRepositoryProvider.overrideWithValue(_FakeAuthRepo(adminUser)),
-          adminRepositoryProvider.overrideWithValue(_FakeAdminRepo()),
-          medicineRepositoryProvider.overrideWithValue(store),
-          salesRepositoryProvider.overrideWithValue(store),
-        ],
-        child: MaterialApp(
-          theme: AppTheme.light(useGoogleFonts: false),
-          home: const Scaffold(body: PosPage()),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(_FakeAuthRepo(adminUser)),
+            adminRepositoryProvider.overrideWithValue(_FakeAdminRepo()),
+            medicineRepositoryProvider.overrideWithValue(store),
+            salesRepositoryProvider.overrideWithValue(store),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(useGoogleFonts: false),
+            home: const Scaffold(body: PosPage()),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    // FR-03 & FR-04: Both medicines visible with prices and stock
-    expect(find.text('Panadol 500mg'), findsOneWidget);
-    expect(find.text('20 left'), findsOneWidget);
-    expect(find.text('Amoxil 500mg'), findsOneWidget);
+      // FR-03 & FR-04: Both medicines visible with prices and stock
+      expect(find.text('Panadol 500mg'), findsOneWidget);
+      expect(find.text('20 left'), findsOneWidget);
+      expect(find.text('Amoxil 500mg'), findsOneWidget);
 
-    // Search by barcode
-    await tester.enterText(
-      find.byType(TextField).first,
-      '8901234560028',
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Amoxil 500mg'), findsOneWidget);
-    expect(find.text('Panadol 500mg'), findsNothing);
+      // Search by barcode
+      await tester.enterText(find.byType(TextField).first, '8901234560028');
+      await tester.pumpAndSettle();
+      expect(find.text('Amoxil 500mg'), findsOneWidget);
+      expect(find.text('Panadol 500mg'), findsNothing);
 
-    // Clear search
-    await tester.tap(find.byTooltip('Clear search'));
-    await tester.pumpAndSettle();
+      // Clear search
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pumpAndSettle();
 
-    // FR-05: Add Panadol 500mg to cart
-    await tester.tap(find.widgetWithText(FilledButton, 'Add').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Billing Cart (1)'), findsOneWidget);
+      // FR-05: Add Panadol 500mg to cart
+      await tester.tap(find.widgetWithText(FilledButton, 'Add').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Billing Cart (1)'), findsOneWidget);
 
-    // FR-06: Proceed to payment
-    await tester.tap(find.text('Proceed to Payment'));
-    await tester.pumpAndSettle();
-    expect(find.text('Record Payment'), findsOneWidget);
+      // FR-06: Proceed to payment
+      await tester.tap(find.text('Proceed to Payment'));
+      await tester.pumpAndSettle();
+      expect(find.text('Record Payment'), findsOneWidget);
 
-    await tester.tap(find.text('Complete Sale'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Complete Sale'));
+      await tester.pumpAndSettle();
 
-    // FR-07: Receipt dialog shown
-    expect(find.text('Sales Receipt'), findsOneWidget);
-    expect(find.text('RCP-20261206-0001'), findsOneWidget);
+      // FR-07: Receipt dialog shown
+      expect(find.text('Sales Receipt'), findsOneWidget);
+      expect(find.text('RCP-20261206-0001'), findsOneWidget);
 
-    // Close receipt and verify FR-09 stock automatically decreased 20 -> 19
-    await tester.tap(find.text('Done'));
-    await tester.pumpAndSettle();
-    expect(find.text('19 left'), findsOneWidget);
-  });
+      // Close receipt and verify FR-09 stock automatically decreased 20 -> 19
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('19 left'), findsOneWidget);
+    },
+  );
 
   testWidgets('InventoryPage adds a new medicine (FR-10)', (tester) async {
     tester.view.physicalSize = const Size(1280, 900);
@@ -439,50 +436,121 @@ void main() {
     expect(find.text('Vitamin C 500mg'), findsOneWidget);
   });
 
-  testWidgets('TransactionsPage displays sales history and voids sale (FR-08)',
-      (tester) async {
+  testWidgets('Inventory search filters medicines by batch number', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
 
     final store = _InMemoryStore(seedMedicines());
-    await store.completeSale(
-      const CompleteSaleRequest(
-        items: [(medicineId: 'med-1', quantity: 2)],
-        paymentMethod: PaymentMethod.card,
-        cardAmount: 30.0,
-      ),
-    );
-
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           authRepositoryProvider.overrideWithValue(_FakeAuthRepo(adminUser)),
           adminRepositoryProvider.overrideWithValue(_FakeAdminRepo()),
           medicineRepositoryProvider.overrideWithValue(store),
-          salesRepositoryProvider.overrideWithValue(store),
         ],
         child: MaterialApp(
           theme: AppTheme.light(useGoogleFonts: false),
-          home: const Scaffold(body: TransactionsPage(ownOnly: false)),
+          home: const Scaffold(body: InventoryPage()),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('RCP-20261206-0001'), findsOneWidget);
-    expect(find.text('Completed'), findsOneWidget);
-
-    await tester.tap(find.text('Void Sale'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Void Reason *'),
-      'Wrong item entered',
-    );
-    await tester.tap(find.widgetWithText(FilledButton, 'Void Sale'));
+    await tester.enterText(find.byType(TextField).first, 'AMX-02');
     await tester.pumpAndSettle();
 
-    expect(find.text('Voided'), findsWidgets);
-    expect(store.medicines.first.stockQuantity, 20);
+    expect(find.text('Amoxil 500mg'), findsOneWidget);
+    expect(find.text('Panadol 500mg'), findsNothing);
+    expect(find.text('Batch: AMX-02'), findsOneWidget);
+    expect(find.text('Stock: 10'), findsOneWidget);
   });
+
+  testWidgets('Expiry management filters medicines by batch number', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final store = _InMemoryStore(seedMedicines());
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(_FakeAuthRepo(adminUser)),
+          adminRepositoryProvider.overrideWithValue(_FakeAdminRepo()),
+          medicineRepositoryProvider.overrideWithValue(store),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(useGoogleFonts: false),
+          home: const Scaffold(body: ExpiryManagementPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'pan-01');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Panadol 500mg'), findsOneWidget);
+    expect(find.text('Amoxil 500mg'), findsNothing);
+    expect(find.text('Batch: PAN-01'), findsOneWidget);
+    expect(find.text('Stock: 20'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Clear batch search'));
+    await tester.pumpAndSettle();
+    expect(find.text('Panadol 500mg'), findsOneWidget);
+    expect(find.text('Amoxil 500mg'), findsOneWidget);
+  });
+
+  testWidgets(
+    'TransactionsPage displays sales history and voids sale (FR-08)',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final store = _InMemoryStore(seedMedicines());
+      await store.completeSale(
+        const CompleteSaleRequest(
+          items: [(medicineId: 'med-1', quantity: 2)],
+          paymentMethod: PaymentMethod.card,
+          cardAmount: 30.0,
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(_FakeAuthRepo(adminUser)),
+            adminRepositoryProvider.overrideWithValue(_FakeAdminRepo()),
+            medicineRepositoryProvider.overrideWithValue(store),
+            salesRepositoryProvider.overrideWithValue(store),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(useGoogleFonts: false),
+            home: const Scaffold(body: TransactionsPage(ownOnly: false)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('RCP-20261206-0001'), findsOneWidget);
+      expect(find.text('Completed'), findsOneWidget);
+
+      await tester.tap(find.text('Void Sale'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Void Reason *'),
+        'Wrong item entered',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Void Sale'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Voided'), findsWidgets);
+      expect(store.medicines.first.stockQuantity, 20);
+    },
+  );
 }

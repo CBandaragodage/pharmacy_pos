@@ -335,7 +335,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                             controller: _searchCtrl,
                             onChanged: (_) => setState(() {}),
                             decoration: InputDecoration(
-                              hintText: 'Search by medicine name, generic, category, or barcode...',
+                              hintText: 'Search medicine, category, barcode, or batch number...',
                               prefixIcon: const Icon(Icons.search_rounded),
                               suffixIcon: _searchCtrl.text.isNotEmpty
                                   ? IconButton(
@@ -545,6 +545,7 @@ class _MedicineInventoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final batchNumber = medicine.batchNumber.trim();
     final stockTone = medicine.isOutOfStock
         ? BadgeTone.danger
         : (medicine.isLowStock ? BadgeTone.warning : BadgeTone.success);
@@ -640,11 +641,12 @@ class _MedicineInventoryCard extends StatelessWidget {
                       tone: BadgeTone.neutral,
                       icon: Icons.qr_code_2_rounded,
                     ),
-                  if (medicine.batchNumber.isNotEmpty)
-                    StatusBadge(
-                      label: 'Batch ${medicine.batchNumber}',
-                      tone: BadgeTone.neutral,
-                    ),
+                  StatusBadge(
+                    label: batchNumber.isNotEmpty
+                        ? 'Batch: $batchNumber'
+                        : 'Batch: Not set',
+                    tone: BadgeTone.neutral,
+                  ),
                   if (medicine.expiryDate != null)
                     StatusBadge(
                       label: 'Exp ${Formatters.date(medicine.expiryDate)}',
