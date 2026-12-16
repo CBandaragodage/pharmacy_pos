@@ -12,6 +12,7 @@ import '../../features/auth/presentation/profile_page.dart';
 import '../../features/auth/presentation/splash_page.dart';
 import '../../features/auth/presentation/widgets/inactivity_guard.dart';
 import '../../features/auth/providers/auth_provider.dart';
+import '../../features/medicines/presentation/expiry_management_page.dart';
 import '../../features/medicines/presentation/inventory_page.dart';
 import '../../features/pos/presentation/pos_page.dart';
 import '../../features/transactions/presentation/dashboard_page.dart';
@@ -52,13 +53,22 @@ final routerProvider = Provider<GoRouter>((ref) {
     '/dashboard',
     '/dashboard/pos',
     '/inventory',
+    '/expiry-management',
     '/transactions',
     '/reports',
     '/users',
     '/settings',
     '/dashboard/profile',
   };
-  const adminOnlyRoutes = {'/users', '/settings'};
+  const permissionProtectedRoutes = {
+    '/dashboard/pos': Permission.sell,
+    '/inventory': Permission.viewInventory,
+    '/expiry-management': Permission.viewInventory,
+    '/transactions': Permission.viewAllTransactions,
+    '/reports': Permission.viewReports,
+    '/users': Permission.manageUsers,
+    '/settings': Permission.manageSettings,
+  };
   const cashierOnlyRoutes = {'/history', '/summary', '/pos/profile'};
 
   return GoRouter(
@@ -86,6 +96,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
 
       final user = session.user;
+      final requiredPermission = permissionProtectedRoutes[location];
+      if (requiredPermission != null && !user.can(requiredPermission)) {
+        _showAccessDeniedSnackbar(ref);
+        return user.role.homeRoute;
+      }
 
       // Redirect authenticated users away from splash or public auth pages.
       if (location == '/splash' || publicRoutes.contains(location)) {
@@ -105,11 +120,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         return '/pos';
       }
 
-      // Supervisor trying to open Admin-only routes (/users, /settings) or POS.
+      // Supervisors cannot access either POS shell.
       if (user.role == UserRole.supervisor &&
-          (adminOnlyRoutes.contains(location) ||
-              location == '/pos' ||
-              location == '/dashboard/pos')) {
+          (location == '/pos' || location == '/dashboard/pos')) {
         _showAccessDeniedSnackbar(ref);
         return '/dashboard';
       }
@@ -128,14 +141,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(
-        path: '/splash',
-        builder: (context, state) => const SplashPage(),
-      ),
-      GoRoute(
-        path: '/login',
-        builder: (context, state) => const LoginPage(),
-      ),
+      GoRoute(path: '/splash', builder: (context, state) => const SplashPage()),
+      GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
       GoRoute(
         path: '/forgot-password',
         builder: (context, state) => const ForgotPasswordPage(),
@@ -158,10 +165,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
         ),
         routes: [
-          GoRoute(
-            path: '/pos',
-            builder: (context, state) => const PosPage(),
-          ),
+          GoRoute(path: '/pos', builder: (context, state) => const PosPage()),
           GoRoute(
             path: '/history',
             builder: (context, state) => const TransactionsPage(ownOnly: true),
@@ -200,6 +204,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const InventoryPage(),
           ),
           GoRoute(
+            path: '/expiry-management',
+            builder: (context, state) => const ExpiryManagementPage(),
+          ),
+          GoRoute(
             path: '/transactions',
             builder: (context, state) => const TransactionsPage(ownOnly: false),
           ),
@@ -233,10 +241,7 @@ void _showAccessDeniedSnackbar(Ref ref) {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: AppColors.danger,
-        ),
+        SnackBar(content: Text(message), backgroundColor: AppColors.danger),
       );
   });
 }

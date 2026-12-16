@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
@@ -87,6 +88,9 @@ class AuthNotifier extends AsyncNotifier<AuthSessionState> {
       state = AsyncValue.error(failure, st);
       return false;
     } catch (error, st) {
+      if (kDebugMode) {
+        debugPrint('Unexpected sign-in error: $error\n$st');
+      }
       ref.read(loginLockoutProvider.notifier).recordFailure();
       state = AsyncValue.error(
         const AuthFailure(AuthErrorCode.serverError),

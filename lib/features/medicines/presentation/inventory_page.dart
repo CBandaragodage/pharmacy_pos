@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
@@ -9,6 +10,7 @@ import '../../auth/domain/user_role.dart';
 import '../../auth/presentation/widgets/role_guard.dart';
 import '../domain/medicine.dart';
 import '../providers/medicine_provider.dart';
+import 'widgets/low_stock_alert.dart';
 import 'widgets/medicine_detail_dialog.dart';
 import 'widgets/medicine_form_dialog.dart';
 
@@ -51,10 +53,8 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
   Future<void> _editMedicine(Medicine medicine, String currencySymbol) async {
     final input = await showDialog<MedicineInput>(
       context: context,
-      builder: (_) => MedicineFormDialog(
-        initial: medicine,
-        currencySymbol: currencySymbol,
-      ),
+      builder: (_) =>
+          MedicineFormDialog(initial: medicine, currencySymbol: currencySymbol),
     );
     if (input == null) return;
 
@@ -75,25 +75,24 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
     if (result == null) return;
 
     await _runMutation(() async {
-      await ref.read(medicineRepositoryProvider).adjustStock(
+      await ref
+          .read(medicineRepositoryProvider)
+          .adjustStock(
             medicineId: medicine.id,
             newQuantity: result.quantity,
             reason: result.reason,
           );
       invalidateMedicineProviders(ref);
-      _showSnack(
-        'Stock for "${medicine.name}" updated to ${result.quantity}.',
-      );
+      _showSnack('Stock for "${medicine.name}" updated to ${result.quantity}.');
     });
   }
 
   Future<void> _toggleActive(Medicine medicine) async {
     final nextState = !medicine.isActive;
     await _runMutation(() async {
-      await ref.read(medicineRepositoryProvider).setMedicineActive(
-            medicineId: medicine.id,
-            isActive: nextState,
-          );
+      await ref
+          .read(medicineRepositoryProvider)
+          .setMedicineActive(medicineId: medicine.id, isActive: nextState);
       invalidateMedicineProviders(ref);
       _showSnack(
         '${medicine.name} ${nextState ? 'activated' : 'deactivated'}.',
@@ -122,9 +121,8 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
 
   void _showSnack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -174,13 +172,16 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
           ),
         ),
         data: (medicines) {
-          final categories = <String>{
-            'All',
-            ...medicines.map((m) => m.category),
-          }.toList()
-            ..sort((a, b) => a == 'All' ? -1 : (b == 'All' ? 1 : a.compareTo(b)));
+          final categories =
+              <String>{'All', ...medicines.map((m) => m.category)}.toList()
+                ..sort(
+                  (a, b) => a == 'All' ? -1 : (b == 'All' ? 1 : a.compareTo(b)),
+                );
 
           final query = _searchCtrl.text;
+          final lowStockMedicines = medicines
+              .where((m) => m.isActive && m.isLowStockOnly)
+              .toList();
           final filtered = medicines.where((m) {
             if (!m.matchesQuery(query)) return false;
             if (_selectedCategory != 'All' && m.category != _selectedCategory) {
@@ -188,7 +189,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
             }
             return switch (_filter) {
               _InventoryFilter.all => true,
-              _InventoryFilter.lowStock => m.isActive && m.isLowStock,
+              _InventoryFilter.lowStock => m.isActive && m.isLowStockOnly,
               _InventoryFilter.outOfStock => m.isActive && m.isOutOfStock,
               _InventoryFilter.expiringSoon =>
                 m.isActive && (m.isExpiringSoon || m.isExpired),
@@ -197,10 +198,12 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
           }).toList();
 
           final activeCount = medicines.where((m) => m.isActive).length;
-          final lowStockCount =
-              medicines.where((m) => m.isActive && m.isLowStock).length;
-          final outOfStockCount =
-              medicines.where((m) => m.isActive && m.isOutOfStock).length;
+          final lowStockCount = medicines
+              .where((m) => m.isActive && m.isLowStockOnly)
+              .length;
+          final outOfStockCount = medicines
+              .where((m) => m.isActive && m.isOutOfStock)
+              .length;
           final expiringCount = medicines
               .where((m) => m.isActive && (m.isExpiringSoon || m.isExpired))
               .length;
@@ -238,11 +241,43 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                           ),
                           RoleGuard(
                             requiredPermission: Permission.adjustStock,
-                            child: FilledButton.icon(
-                              onPressed:
-                                  _busy ? null : () => _addMedicine(currencySymbol),
-                              icon: const Icon(Icons.add_rounded),
-                              label: const Text('Add Medicine'),
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                OutlinedButton.icon(
+                                  onPressed: () =>
+                                      context.push('/expiry-management'),
+                                  icon: const Icon(
+                                    Icons.event_busy_outlined,
+                                    size: 18,
+                                  ),
+                                  label: const Text('Expiry Management'),
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(0, 40),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                    backgroundColor: AppColors.warningLight,
+                                    foregroundColor: AppColors.warning,
+                                    side: BorderSide(
+                                      color: AppColors.warning.withValues(
+                                        alpha: 0.55,
+                                      ),
+                                    ),
+                                    textStyle: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                FilledButton.icon(
+                                  onPressed: _busy
+                                      ? null
+                                      : () => _addMedicine(currencySymbol),
+                                  icon: const Icon(Icons.add_rounded),
+                                  label: const Text('Add Medicine'),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -281,6 +316,18 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                         ],
                       ),
                       const SizedBox(height: 16),
+                      LowStockAlertView(
+                        medicines: lowStockMedicines,
+                        onTap: (medicine) => showDialog<void>(
+                          context: context,
+                          builder: (_) => MedicineDetailDialog(
+                            medicine: medicine,
+                            currencySymbol: currencySymbol,
+                          ),
+                        ),
+                      ),
+                      if (lowStockMedicines.isNotEmpty)
+                        const SizedBox(height: 16),
                       LayoutBuilder(
                         builder: (context, constraints) {
                           final wide = constraints.maxWidth >= 680;
@@ -288,8 +335,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                             controller: _searchCtrl,
                             onChanged: (_) => setState(() {}),
                             decoration: InputDecoration(
-                              hintText:
-                                  'Search by medicine name, generic, category, or barcode...',
+                              hintText: 'Search by medicine name, generic, category, or barcode...',
                               prefixIcon: const Icon(Icons.search_rounded),
                               suffixIcon: _searchCtrl.text.isNotEmpty
                                   ? IconButton(
@@ -305,26 +351,27 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
 
                           final categoryDropdown =
                               DropdownButtonFormField<String>(
-                            initialValue: categories.contains(_selectedCategory)
-                                ? _selectedCategory
-                                : 'All',
-                            decoration: const InputDecoration(
-                              labelText: 'Category',
-                            ),
-                            items: categories
-                                .map(
-                                  (c) => DropdownMenuItem(
-                                    value: c,
-                                    child: Text(c),
-                                  ),
-                                )
-                                .toList(),
-                            onChanged: (v) {
-                              if (v != null) {
-                                setState(() => _selectedCategory = v);
-                              }
-                            },
-                          );
+                                initialValue:
+                                    categories.contains(_selectedCategory)
+                                    ? _selectedCategory
+                                    : 'All',
+                                decoration: const InputDecoration(
+                                  labelText: 'Category',
+                                ),
+                                items: categories
+                                    .map(
+                                      (c) => DropdownMenuItem(
+                                        value: c,
+                                        child: Text(c),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (v) {
+                                  if (v != null) {
+                                    setState(() => _selectedCategory = v);
+                                  }
+                                },
+                              );
 
                           if (wide) {
                             return Row(
@@ -604,8 +651,8 @@ class _MedicineInventoryCard extends StatelessWidget {
                       tone: medicine.isExpired
                           ? BadgeTone.danger
                           : (medicine.isExpiringSoon
-                              ? BadgeTone.warning
-                              : BadgeTone.neutral),
+                                ? BadgeTone.warning
+                                : BadgeTone.neutral),
                     ),
                 ],
               ),

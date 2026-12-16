@@ -9,6 +9,7 @@ import '../../admin/domain/pharmacy_settings.dart';
 import '../../admin/providers/admin_provider.dart';
 import '../../auth/domain/user_role.dart';
 import '../../auth/presentation/widgets/role_guard.dart';
+import '../../medicines/presentation/widgets/low_stock_alert.dart';
 import '../../medicines/providers/medicine_provider.dart';
 import '../../pos/domain/sale.dart';
 import '../../pos/presentation/widgets/receipt_dialog.dart';
@@ -23,7 +24,8 @@ class DashboardPage extends ConsumerWidget {
     final medicinesAsync = ref.watch(allMedicinesProvider);
     final salesAsync = ref.watch(allSalesProvider);
     final settings =
-        ref.watch(pharmacySettingsProvider).valueOrNull ?? const PharmacySettings();
+        ref.watch(pharmacySettingsProvider).valueOrNull ??
+        const PharmacySettings();
     final sym = settings.currencySymbol;
     final theme = Theme.of(context);
 
@@ -109,9 +111,12 @@ class DashboardPage extends ConsumerWidget {
                 (sum, s) => sum + s.totalAmount,
               );
               final activeMeds = medicines.where((m) => m.isActive).toList();
-              final lowStock = activeMeds.where((m) => m.isLowStock).toList();
-              final outOfStock =
-                  activeMeds.where((m) => m.isOutOfStock).toList();
+              final lowStock = activeMeds
+                  .where((m) => m.isLowStockOnly)
+                  .toList();
+              final outOfStock = activeMeds
+                  .where((m) => m.isOutOfStock)
+                  .toList();
               final expiring = activeMeds
                   .where((m) => m.isExpiringSoon || m.isExpired)
                   .toList();
@@ -160,9 +165,12 @@ class DashboardPage extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: 20),
-                  if (outOfStock.isNotEmpty ||
-                      lowStock.isNotEmpty ||
-                      expiring.isNotEmpty) ...[
+                  LowStockAlertView(
+                    medicines: lowStock,
+                    onTap: (_) => context.go('/inventory'),
+                  ),
+                  if (lowStock.isNotEmpty) const SizedBox(height: 20),
+                  if (outOfStock.isNotEmpty || expiring.isNotEmpty) ...[
                     Text(
                       'Stock & Expiry Attention Needed',
                       style: theme.textTheme.titleMedium?.copyWith(
@@ -175,7 +183,6 @@ class DashboardPage extends ConsumerWidget {
                         children: [
                           for (final m in {
                             ...outOfStock,
-                            ...lowStock,
                             ...expiring,
                           }.take(8))
                             ListTile(
@@ -201,10 +208,8 @@ class DashboardPage extends ConsumerWidget {
                                 label: m.isOutOfStock
                                     ? 'Out of Stock'
                                     : (m.isExpired
-                                        ? 'Expired'
-                                        : (m.isLowStock
-                                            ? 'Low Stock'
-                                            : 'Expiring Soon')),
+                                          ? 'Expired'
+                                          : 'Expiring Soon'),
                                 tone: m.isOutOfStock || m.isExpired
                                     ? BadgeTone.danger
                                     : BadgeTone.warning,
@@ -254,14 +259,13 @@ class DashboardPage extends ConsumerWidget {
                       ListTile(
                         onTap: () => showDialog<void>(
                           context: context,
-                          builder: (_) => ReceiptDialog(
-                            sale: sale,
-                            settings: settings,
-                          ),
+                          builder: (_) =>
+                              ReceiptDialog(sale: sale, settings: settings),
                         ),
                         leading: CircleAvatar(
-                          backgroundColor:
-                              AppColors.primary.withValues(alpha: 0.12),
+                          backgroundColor: AppColors.primary.withValues(
+                            alpha: 0.12,
+                          ),
                           child: const Icon(
                             Icons.receipt_long_rounded,
                             color: AppColors.primary,
@@ -286,7 +290,10 @@ class DashboardPage extends ConsumerWidget {
                             ),
                             const SizedBox(width: 10),
                             Text(
-                              Formatters.currency(sale.totalAmount, symbol: sym),
+                              Formatters.currency(
+                                sale.totalAmount,
+                                symbol: sym,
+                              ),
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),

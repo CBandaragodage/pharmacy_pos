@@ -44,7 +44,14 @@ class Medicine {
 
   bool get isOutOfStock => stockQuantity <= 0;
 
-  bool get isLowStock => stockQuantity > 0 && stockQuantity <= reorderLevel;
+  static const int defaultMinimumStockThreshold = 10;
+
+  int get minimumStockThreshold =>
+      reorderLevel > 0 ? reorderLevel : defaultMinimumStockThreshold;
+
+  bool get isLowStock => stockQuantity <= minimumStockThreshold;
+
+  bool get isLowStockOnly => stockQuantity > 0 && isLowStock;
 
   bool get isExpired {
     final exp = expiryDate;
@@ -226,8 +233,8 @@ class MedicineInput {
       'batch_number': batchNumber.trim(),
       'expiry_date': expiryDate != null
           ? '${expiryDate!.year.toString().padLeft(4, '0')}-'
-              '${expiryDate!.month.toString().padLeft(2, '0')}-'
-              '${expiryDate!.day.toString().padLeft(2, '0')}'
+                '${expiryDate!.month.toString().padLeft(2, '0')}-'
+                '${expiryDate!.day.toString().padLeft(2, '0')}'
           : null,
       'unit_price': double.parse(unitPrice.toStringAsFixed(2)),
       'cost_price': double.parse(costPrice.toStringAsFixed(2)),

@@ -23,24 +23,24 @@ enum UserRole {
 
   /// Default landing route after login.
   String get homeRoute => switch (this) {
-        UserRole.cashier => '/pos',
-        UserRole.supervisor || UserRole.admin => '/dashboard',
-      };
+    UserRole.cashier => '/pos',
+    UserRole.supervisor || UserRole.admin => '/dashboard',
+  };
 
   bool get isAdminOrSupervisor =>
       this == UserRole.admin || this == UserRole.supervisor;
 
   String localizedLabel(AppStrings strings) => switch (this) {
-        UserRole.admin => strings.roleAdmin,
-        UserRole.supervisor => strings.roleSupervisor,
-        UserRole.cashier => strings.roleCashier,
-      };
+    UserRole.admin => strings.roleAdmin,
+    UserRole.supervisor => strings.roleSupervisor,
+    UserRole.cashier => strings.roleCashier,
+  };
 
   BadgeTone get badgeTone => switch (this) {
-        UserRole.admin => BadgeTone.primary,
-        UserRole.supervisor => BadgeTone.info,
-        UserRole.cashier => BadgeTone.success,
-      };
+    UserRole.admin => BadgeTone.primary,
+    UserRole.supervisor => BadgeTone.info,
+    UserRole.cashier => BadgeTone.success,
+  };
 }
 
 /// Fine-grained capabilities checked across routes and UI widgets.
@@ -56,13 +56,24 @@ enum Permission {
   manageSettings,
 }
 
+extension PermissionLabelX on Permission {
+  String get label => switch (this) {
+    Permission.sell => 'POS Billing',
+    Permission.viewOwnTransactions => 'Own Sales History',
+    Permission.viewAllTransactions => 'All Transactions',
+    Permission.voidSale => 'Void Sales',
+    Permission.viewInventory => 'Inventory',
+    Permission.adjustStock => 'Adjust Stock',
+    Permission.viewReports => 'Reports',
+    Permission.manageUsers => 'Users & Roles',
+    Permission.manageSettings => 'Settings',
+  };
+}
+
 /// Role-based access control (RBAC) permission matrix.
 abstract final class RolePermissions {
   static const Map<UserRole, Set<Permission>> _matrix = {
-    UserRole.cashier: {
-      Permission.sell,
-      Permission.viewOwnTransactions,
-    },
+    UserRole.cashier: {Permission.sell, Permission.viewOwnTransactions},
     UserRole.supervisor: {
       Permission.viewInventory,
       Permission.viewReports,
@@ -92,6 +103,20 @@ abstract final class RolePermissions {
   /// Returns all permissions granted to [role].
   static Set<Permission> permissionsFor(UserRole role) {
     return Set.unmodifiable(_matrix[role] ?? const <Permission>{});
+  }
+
+  /// Concise, user-facing summary for role and access screens.
+  static String summaryFor(UserRole role) => switch (role) {
+    UserRole.cashier => 'POS billing, medicine search and selection, own sales history, and shift summary.',
+    UserRole.supervisor => 'Dashboard monitoring, inventory and stock operations, all transactions, void sales, and reports.',
+    UserRole.admin => 'Full operational access including POS, inventory, transactions, reports, users, roles, and settings.',
+  };
+
+  /// Ordered permission labels suitable for cards and staff detail displays.
+  static List<String> labelsFor(UserRole role) {
+    final permissions = permissionsFor(role).toList()
+      ..sort((a, b) => a.label.compareTo(b.label));
+    return permissions.map((permission) => permission.label).toList();
   }
 }
 

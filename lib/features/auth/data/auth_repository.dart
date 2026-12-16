@@ -295,6 +295,14 @@ class SupabaseAuthRepository implements AuthRepository {
     }
 
     if (error is AuthException) {
+      if (kDebugMode) {
+        debugPrint(
+          'Supabase AuthException '
+          '(status: ${error.statusCode}, code: ${error.code}): '
+          '${error.message}',
+        );
+      }
+
       final code = (error.code ?? '').toLowerCase();
       final msg = error.message.toLowerCase();
 
@@ -329,6 +337,13 @@ class SupabaseAuthRepository implements AuthRepository {
     }
 
     if (error is PostgrestException) {
+      if (kDebugMode) {
+        debugPrint(
+          'Supabase PostgrestException '
+          '(code: ${error.code}): ${error.message}',
+        );
+      }
+
       final msg = error.message.toLowerCase();
       if (msg.contains('socket') || msg.contains('network')) {
         return const AuthFailure(AuthErrorCode.noInternet);

@@ -40,6 +40,8 @@ void main() {
       expect(supervisor.can(Permission.voidSale), isTrue);
       expect(supervisor.can(Permission.adjustStock), isTrue);
 
+      expect(supervisor.can(Permission.sell), isFalse);
+      expect(supervisor.can(Permission.viewOwnTransactions), isFalse);
       expect(supervisor.can(Permission.manageUsers), isFalse);
       expect(supervisor.can(Permission.manageSettings), isFalse);
       expect(UserRole.supervisor.homeRoute, '/dashboard');
@@ -52,6 +54,26 @@ void main() {
         expect(admin.can(permission), isTrue);
       }
       expect(UserRole.admin.homeRoute, '/dashboard');
+    });
+
+    test('parses every database role and maps supervisor profile JSON', () {
+      expect(UserRole.fromString('cashier'), UserRole.cashier);
+      expect(UserRole.fromString('admin'), UserRole.admin);
+      expect(UserRole.fromString(' supervisor '), UserRole.supervisor);
+      expect(UserRole.fromString('SUPERVISOR'), UserRole.supervisor);
+
+      final supervisor = AppUser.fromJson({
+        'id': 'user-supervisor',
+        'full_name': 'Test Supervisor',
+        'email': 'supervisor@pharmacy.lk',
+        'role': 'supervisor',
+        'is_active': true,
+        'created_at': now.toIso8601String(),
+      });
+
+      expect(supervisor.role, UserRole.supervisor);
+      expect(supervisor.toJson()['role'], 'supervisor');
+      expect(supervisor.role.homeRoute, '/dashboard');
     });
 
     test('disabled user has zero permissions regardless of role', () {

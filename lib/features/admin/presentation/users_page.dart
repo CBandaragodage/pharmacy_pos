@@ -53,8 +53,8 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                   Text(
                     target.email,
                     style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                        ),
+                      color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: 14),
                   TextFormField(
@@ -67,7 +67,9 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                   const SizedBox(height: 12),
                   DropdownButtonFormField<UserRole>(
                     initialValue: selectedRole,
-                    decoration: const InputDecoration(labelText: 'Assigned Role'),
+                    decoration: const InputDecoration(
+                      labelText: 'Assigned Role',
+                    ),
                     items: UserRole.values
                         .map(
                           (role) => DropdownMenuItem(
@@ -83,6 +85,24 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                               setDialogState(() => selectedRole = role);
                             }
                           },
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    RolePermissions.summaryFor(selectedRole),
+                    style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final permission in RolePermissions.labelsFor(
+                        selectedRole,
+                      ))
+                        StatusBadge(label: permission, tone: BadgeTone.neutral),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   SwitchListTile(
@@ -127,7 +147,9 @@ class _UsersPageState extends ConsumerState<UsersPage> {
 
     setState(() => _saving = true);
     try {
-      await ref.read(adminRepositoryProvider).updateUser(
+      await ref
+          .read(adminRepositoryProvider)
+          .updateUser(
             userId: target.id,
             fullName: newName,
             role: selectedRole,
@@ -135,9 +157,8 @@ class _UsersPageState extends ConsumerState<UsersPage> {
           );
       ref.invalidate(staffUsersProvider);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Updated ${target.email}.')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Updated ${target.email}.')));
       }
     } catch (error) {
       if (mounted) {
@@ -164,7 +185,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
             'For security, authentication credentials are created in Supabase Auth (never with a service_role key in the client app):\n\n'
             '1. Open Supabase Dashboard → Authentication → Users → Add user.\n'
             '2. Enter the staff email & initial password, and enable Auto Confirm.\n'
-            '3. Refresh this screen — the new staff profile appears automatically.\n'
+            '3. The database creates a Cashier profile automatically. Refresh this screen to load it.\n'
             '4. Click Edit on that staff member here to assign their role (Cashier, Supervisor, or Admin) and Full Name.',
           ),
         ),
@@ -210,13 +231,9 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 12,
-                        runSpacing: 12,
-                        children: [
-                          Column(
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final heading = Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
@@ -232,13 +249,33 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                                 ),
                               ),
                             ],
-                          ),
-                          FilledButton.icon(
+                          );
+                          final addStaffButton = FilledButton.icon(
                             onPressed: _showProvisionGuide,
                             icon: const Icon(Icons.person_add_alt_1_rounded),
                             label: const Text('Add Staff'),
-                          ),
-                        ],
+                          );
+
+                          if (constraints.maxWidth >= 600) {
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(child: heading),
+                                const SizedBox(width: 12),
+                                addStaffButton,
+                              ],
+                            );
+                          }
+
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              heading,
+                              const SizedBox(height: 12),
+                              addStaffButton,
+                            ],
+                          );
+                        },
                       ),
                       if (_saving) ...[
                         const SizedBox(height: 10),
@@ -295,15 +332,13 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                   itemBuilder: (_, idx) {
                     final staff = filtered[idx];
                     final isSelf = currentUser?.id == staff.id;
-                    return Card(
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        leading: CircleAvatar(
-                          backgroundColor:
-                              AppColors.primary.withValues(alpha: 0.14),
+                    final staffDetails = Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CircleAvatar(
+                          backgroundColor: AppColors.primary.withValues(
+                            alpha: 0.14,
+                          ),
                           child: Text(
                             staff.displayName[0].toUpperCase(),
                             style: const TextStyle(
@@ -312,69 +347,120 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                             ),
                           ),
                         ),
-                        title: Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                staff.displayName,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    staff.displayName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  if (isSelf)
+                                    const StatusBadge(
+                                      label: 'You',
+                                      tone: BadgeTone.neutral,
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                staff.email,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Last login: ${Formatters.dateTime(staff.lastLoginAt)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
-                            ),
-                            if (isSelf) ...[
-                              const SizedBox(width: 8),
-                              const StatusBadge(
-                                label: 'You',
-                                tone: BadgeTone.neutral,
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: [
+                                  StatusBadge(
+                                    label: staff.role.localizedLabel(strings),
+                                    tone: staff.role.badgeTone,
+                                  ),
+                                  StatusBadge(
+                                    label: staff.isActive
+                                        ? strings.statusActive
+                                        : strings.statusDisabled,
+                                    tone: staff.isActive
+                                        ? BadgeTone.success
+                                        : BadgeTone.danger,
+                                  ),
+                                  StatusBadge(
+                                    label:
+                                        '${RolePermissions.permissionsFor(staff.role).length} permissions',
+                                    tone: BadgeTone.neutral,
+                                    icon: Icons.security_outlined,
+                                  ),
+                                ],
                               ),
                             ],
-                          ],
+                          ),
                         ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(staff.email),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Last login: ${Formatters.dateTime(staff.lastLoginAt)}',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
+                      ],
+                    );
+                    final editButton = currentUser == null
+                        ? null
+                        : OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 38),
                             ),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 6,
+                            onPressed: _saving
+                                ? null
+                                : () => _editUser(staff, currentUser),
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            label: const Text('Edit'),
+                          );
+
+                    return Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            if (editButton == null) return staffDetails;
+
+                            if (constraints.maxWidth >= 560) {
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(child: staffDetails),
+                                  const SizedBox(width: 12),
+                                  editButton,
+                                ],
+                              );
+                            }
+
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                StatusBadge(
-                                  label: staff.role.localizedLabel(strings),
-                                  tone: staff.role.badgeTone,
-                                ),
-                                StatusBadge(
-                                  label: staff.isActive
-                                      ? strings.statusActive
-                                      : strings.statusDisabled,
-                                  tone: staff.isActive
-                                      ? BadgeTone.success
-                                      : BadgeTone.danger,
+                                staffDetails,
+                                const SizedBox(height: 12),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: editButton,
                                 ),
                               ],
-                            ),
-                          ],
+                            );
+                          },
                         ),
-                        trailing: currentUser == null
-                            ? null
-                            : OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(0, 38),
-                                ),
-                                onPressed: _saving
-                                    ? null
-                                    : () => _editUser(staff, currentUser),
-                                icon: const Icon(Icons.edit_outlined, size: 18),
-                                label: const Text('Edit'),
-                              ),
                       ),
                     );
                   },
@@ -409,15 +495,29 @@ class _RoleMatrixSummary extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            Text(
-              '• Cashier: POS Billing, Medicine Search/Selection, Own Sales History & Shift Summary\n'
-              '• Supervisor: Dashboard, Medicine Inventory Management, All Transactions, Void Sale, Reports\n'
-              '• Administrator: Full access including POS, Inventory, Void Sales, Staff Roles & Settings',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                height: 1.45,
+            for (final role in UserRole.values) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    StatusBadge(
+                      label: role.localizedLabel(strings),
+                      tone: role.badgeTone,
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      RolePermissions.summaryFor(role),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+              if (role != UserRole.admin) const Divider(height: 10),
+            ],
           ],
         ),
       ),
