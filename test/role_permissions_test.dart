@@ -7,13 +7,13 @@ void main() {
     final now = DateTime.utc(2026, 1, 1);
 
     AppUser buildUser(UserRole role, {bool isActive = true}) => AppUser(
-          id: 'user-1',
-          fullName: 'Test Staff',
-          email: 'staff@pharmacy.lk',
-          role: role,
-          isActive: isActive,
-          createdAt: now,
-        );
+      id: 'user-1',
+      fullName: 'Test Staff',
+      email: 'staff@pharmacy.lk',
+      role: role,
+      isActive: isActive,
+      createdAt: now,
+    );
 
     test('cashier can sell and view own transactions only', () {
       final cashier = buildUser(UserRole.cashier);
@@ -28,6 +28,7 @@ void main() {
       expect(cashier.can(Permission.viewReports), isFalse);
       expect(cashier.can(Permission.manageUsers), isFalse);
       expect(cashier.can(Permission.manageSettings), isFalse);
+      expect(cashier.can(Permission.viewActivityLogs), isFalse);
       expect(UserRole.cashier.homeRoute, '/pos');
     });
 
@@ -39,6 +40,7 @@ void main() {
       expect(supervisor.can(Permission.viewAllTransactions), isTrue);
       expect(supervisor.can(Permission.voidSale), isTrue);
       expect(supervisor.can(Permission.adjustStock), isTrue);
+      expect(supervisor.can(Permission.viewActivityLogs), isTrue);
 
       expect(supervisor.can(Permission.sell), isFalse);
       expect(supervisor.can(Permission.viewOwnTransactions), isFalse);
