@@ -13,6 +13,8 @@ begin
 end
 $$;
 
+alter type public.user_role add value if not exists 'supervisor';
+
 -- 2. User Profiles Table -----------------------------------------------------
 create table if not exists public.users (
   id uuid primary key references auth.users(id) on delete cascade,
@@ -116,6 +118,26 @@ create trigger on_auth_user_created
   for each row
   execute function public.handle_new_user();
 
+-- Backfill profiles for auth users created before the profile trigger existed.
+insert into public.users (id, full_name, email, role, is_active)
+select
+  au.id,
+  coalesce(
+    nullif(trim(au.raw_user_meta_data ->> 'full_name'), ''),
+    split_part(coalesce(au.email, ''), '@', 1),
+    'Staff User'
+  ),
+  coalesce(au.email, ''),
+  'cashier'::public.user_role,
+  true
+from auth.users au
+where not exists (
+  select 1
+  from public.users u
+  where u.id = au.id
+)
+on conflict (id) do nothing;
+
 -- Security guard: prevent non-admins from escalating their own role/status.
 create or replace function public.protect_user_privilege_columns()
 returns trigger
@@ -125,7 +147,8 @@ set search_path = public
 as $$
 begin
   -- Allow service_role / SQL editor (auth.uid() is null) or active admins.
-  if auth.uid() is not null and public.get_my_role() <> 'admin' then
+  if auth.uid() is not null
+     and public.get_my_role() is distinct from 'admin' then
     if new.role is distinct from old.role
        or new.is_active is distinct from old.is_active
        or new.email is distinct from old.email

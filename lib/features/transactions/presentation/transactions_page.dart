@@ -42,8 +42,8 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
   }
 
   Future<void> _voidSale(Sale sale) async {
-    final reasonCtrl = TextEditingController();
     final formKey = GlobalKey<FormState>();
+    var reasonInput = '';
 
     final reason = await showDialog<String>(
       context: context,
@@ -63,8 +63,8 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
-                  controller: reasonCtrl,
                   autofocus: true,
+                  onChanged: (value) => reasonInput = value,
                   decoration: const InputDecoration(
                     labelText: 'Void Reason *',
                     hintText: 'e.g. Customer returned before leaving counter',
@@ -86,7 +86,7 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
             style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
             onPressed: () {
               if (formKey.currentState?.validate() ?? false) {
-                Navigator.of(ctx).pop(reasonCtrl.text.trim());
+                Navigator.of(ctx).pop(reasonInput.trim());
               }
             },
             child: const Text('Void Sale'),
@@ -94,7 +94,6 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
         ],
       ),
     );
-    reasonCtrl.dispose();
 
     if (reason == null || reason.isEmpty) return;
 
@@ -194,7 +193,9 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
           final query = _searchCtrl.text.trim().toLowerCase();
           final filtered = sales.where((s) {
             if (!_matchesDate(s)) return false;
-            if (_statusFilter != null && s.status != _statusFilter) return false;
+            if (_statusFilter != null && s.status != _statusFilter) {
+              return false;
+            }
             if (_paymentFilter != null && s.paymentMethod != _paymentFilter) {
               return false;
             }

@@ -53,7 +53,11 @@ class SupabaseSalesRepository implements SalesRepository {
 
   @override
   Future<List<Sale>> fetchSales({String? cashierId, int limit = 200}) async {
-    var query = _client.from('sales').select('*, sale_items(*)');
+    var query = _client
+        .from('sales')
+        .select(
+          '*, sale_items(*), voided_by_user:users!sales_voided_by_fkey(full_name)',
+        );
     if (cashierId != null && cashierId.isNotEmpty) {
       query = query.eq('cashier_id', cashierId);
     }

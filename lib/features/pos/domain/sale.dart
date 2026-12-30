@@ -108,6 +108,7 @@ class Sale {
     required this.status,
     this.voidReason,
     this.voidedBy,
+    this.voidedByName,
     this.voidedAt,
     required this.notes,
     required this.createdAt,
@@ -132,6 +133,7 @@ class Sale {
   final SaleStatus status;
   final String? voidReason;
   final String? voidedBy;
+  final String? voidedByName;
   final DateTime? voidedAt;
   final String notes;
   final DateTime createdAt;
@@ -141,6 +143,7 @@ class Sale {
 
   factory Sale.fromJson(Map<String, dynamic> json) {
     final rawItems = (json['items'] ?? json['sale_items']) as List<dynamic>?;
+    final rawVoidedByUser = json['voided_by_user'];
     return Sale(
       id: json['id'] as String,
       receiptNumber: (json['receipt_number'] as String?) ?? '',
@@ -160,6 +163,9 @@ class Sale {
       status: SaleStatus.fromString(json['status'] as String?),
       voidReason: json['void_reason'] as String?,
       voidedBy: json['voided_by'] as String?,
+      voidedByName: rawVoidedByUser is Map
+          ? rawVoidedByUser['full_name'] as String?
+          : null,
       voidedAt: json['voided_at'] != null
           ? DateTime.tryParse(json['voided_at'].toString())
           : null,

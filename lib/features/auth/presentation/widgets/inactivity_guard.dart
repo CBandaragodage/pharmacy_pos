@@ -26,7 +26,8 @@ class InactivityGuard extends ConsumerStatefulWidget {
   ConsumerState<InactivityGuard> createState() => _InactivityGuardState();
 }
 
-class _InactivityGuardState extends ConsumerState<InactivityGuard> {
+class _InactivityGuardState extends ConsumerState<InactivityGuard>
+    with WidgetsBindingObserver {
   Timer? _idleTimer;
   Timer? _countdownTimer;
   bool _dialogVisible = false;
@@ -36,17 +37,26 @@ class _InactivityGuardState extends ConsumerState<InactivityGuard> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_onKeyEvent);
     WidgetsBinding.instance.addPostFrameCallback((_) => _resetIdleTimer());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onKeyEvent);
     _idleTimer?.cancel();
     _countdownTimer?.cancel();
     _countdownNotifier.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(ref.read(authProvider.notifier).refreshSessionStatus());
+    }
   }
 
   bool _onKeyEvent(KeyEvent event) {

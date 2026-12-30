@@ -34,8 +34,9 @@ class ReceiptDialog extends StatelessWidget {
       '----------------------------------------',
       for (final item in sale.items) ...[
         item.medicineName,
+        '  Batch: ${item.batchNumber.isEmpty ? 'Not recorded' : item.batchNumber}',
         '  ${item.quantity} x ${Formatters.currency(item.unitPrice, symbol: sym)}'
-            ' = ${Formatters.currency(item.lineTotal, symbol: sym)}',
+            ' | Subtotal: ${Formatters.currency(item.lineTotal, symbol: sym)}',
       ],
       '----------------------------------------',
       'Subtotal : ${Formatters.currency(sale.subtotal, symbol: sym)}',
@@ -52,6 +53,11 @@ class ReceiptDialog extends StatelessWidget {
       if (sale.changeAmount > 0)
         'Change   : ${Formatters.currency(sale.changeAmount, symbol: sym)}',
       if (sale.cardReference.isNotEmpty) 'Card Ref : ${sale.cardReference}',
+      if (sale.status == SaleStatus.voided) ...[
+        'Voided by: ${sale.voidedByName ?? sale.voidedBy ?? 'Unknown'}',
+        'Voided at: ${Formatters.dateTime(sale.voidedAt)}',
+        'Void reason: ${sale.voidReason?.trim().isNotEmpty == true ? sale.voidReason : 'Not recorded'}',
+      ],
       '----------------------------------------',
       if (settings.receiptFooter.isNotEmpty) settings.receiptFooter,
     ];
@@ -157,14 +163,34 @@ class ReceiptDialog extends StatelessWidget {
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
+                                Text(
+                                  'Batch: ${item.batchNumber.isEmpty ? 'Not recorded' : item.batchNumber}',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
-                          Text(
-                            Formatters.currency(item.lineTotal, symbol: sym),
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                'Subtotal',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              Text(
+                                Formatters.currency(
+                                  item.lineTotal,
+                                  symbol: sym,
+                                ),
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -228,11 +254,18 @@ class ReceiptDialog extends StatelessWidget {
                     ),
                   if (sale.cardReference.isNotEmpty)
                     _InfoLine(label: 'Card Ref', value: sale.cardReference),
-                  if (sale.status == SaleStatus.voided &&
-                      (sale.voidReason ?? '').isNotEmpty) ...[
+                  if (sale.status == SaleStatus.voided) ...[
                     const SizedBox(height: 8),
+                    _InfoLine(
+                      label: 'Voided by',
+                      value: sale.voidedByName ?? sale.voidedBy ?? 'Unknown',
+                    ),
+                    _InfoLine(
+                      label: 'Voided at',
+                      value: Formatters.dateTime(sale.voidedAt),
+                    ),
                     Text(
-                      'Void Reason: ${sale.voidReason}',
+                      'Void Reason: ${sale.voidReason?.trim().isNotEmpty == true ? sale.voidReason : 'Not recorded'}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: AppColors.danger,
                         fontWeight: FontWeight.w600,

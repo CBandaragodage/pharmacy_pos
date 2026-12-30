@@ -54,6 +54,7 @@ enum Permission {
   viewReports,
   manageUsers,
   manageSettings,
+  viewActivityLogs,
 }
 
 extension PermissionLabelX on Permission {
@@ -67,6 +68,7 @@ extension PermissionLabelX on Permission {
     Permission.viewReports => 'Reports',
     Permission.manageUsers => 'Users & Roles',
     Permission.manageSettings => 'Settings',
+    Permission.viewActivityLogs => 'Activity Logs',
   };
 }
 
@@ -80,6 +82,7 @@ abstract final class RolePermissions {
       Permission.viewAllTransactions,
       Permission.voidSale,
       Permission.adjustStock,
+      Permission.viewActivityLogs,
     },
     UserRole.admin: {
       Permission.sell,
@@ -91,6 +94,7 @@ abstract final class RolePermissions {
       Permission.viewReports,
       Permission.manageUsers,
       Permission.manageSettings,
+      Permission.viewActivityLogs,
     },
   };
 

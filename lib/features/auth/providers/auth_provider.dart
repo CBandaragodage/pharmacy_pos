@@ -42,14 +42,22 @@ final class AuthAuthenticated extends AuthSessionState {
 /// password reset, and password updates.
 class AuthNotifier extends AsyncNotifier<AuthSessionState> {
   StreamSubscription<sb.AuthState>? _authSub;
+  Timer? _activeSessionTimer;
+  bool _activeSessionCheckRunning = false;
+  int _sessionGeneration = 0;
+
+  static const _activeSessionCheckInterval = Duration(seconds: 30);
 
   @override
   Future<AuthSessionState> build() async {
     final repo = ref.watch(authRepositoryProvider);
 
+    _stopActiveSessionChecks();
     _authSub?.cancel();
     _authSub = repo.authStateChanges.listen((event) {
       if (event.event == sb.AuthChangeEvent.signedOut) {
+        if (_activeSessionCheckRunning) return;
+        _stopActiveSessionChecks();
         // Only reset if we are currently authenticated (avoid overwriting an
         // explicit AuthFailure like accountDisabled during sign-in).
         final current = state.valueOrNull;
@@ -58,12 +66,16 @@ class AuthNotifier extends AsyncNotifier<AuthSessionState> {
         }
       }
     });
-    ref.onDispose(() => _authSub?.cancel());
+    ref.onDispose(() {
+      _authSub?.cancel();
+      _stopActiveSessionChecks();
+    });
 
     final user = await repo.getCurrentUser();
     if (user == null) {
       return const AuthUnauthenticated();
     }
+    _startActiveSessionChecks();
     return AuthAuthenticated(user);
   }
 
@@ -76,12 +88,14 @@ class AuthNotifier extends AsyncNotifier<AuthSessionState> {
     final repo = ref.read(authRepositoryProvider);
     final prefs = ref.read(appPreferencesStorageProvider);
 
+    _stopActiveSessionChecks();
     state = const AsyncValue.loading();
     try {
       final user = await repo.signIn(email: email, password: password);
       await prefs.saveRememberMe(rememberMe: rememberMe, email: email);
       ref.read(loginLockoutProvider.notifier).reset();
       state = AsyncValue.data(AuthAuthenticated(user));
+      _startActiveSessionChecks();
       return true;
     } on AuthFailure catch (failure, st) {
       ref.read(loginLockoutProvider.notifier).recordFailure();
@@ -103,6 +117,7 @@ class AuthNotifier extends AsyncNotifier<AuthSessionState> {
   /// Signs out the current user and logs the event.
   Future<void> signOut({String reason = 'MANUAL'}) async {
     final repo = ref.read(authRepositoryProvider);
+    _stopActiveSessionChecks();
     state = const AsyncValue.loading();
     try {
       await repo.signOut(reason: reason);
@@ -135,6 +150,91 @@ class AuthNotifier extends AsyncNotifier<AuthSessionState> {
       state = const AsyncValue.data(AuthUnauthenticated());
     }
   }
+
+  /// Revalidates the profile behind an established Supabase session.
+  ///
+  /// Also exposed so the app can recheck on resume and tests can exercise
+  /// mid-session deactivation without waiting for the periodic check.
+  Future<void> refreshSessionStatus() =>
+      _checkActiveSession(_sessionGeneration);
+
+  void _startActiveSessionChecks() {
+    _stopActiveSessionChecks();
+    final generation = _sessionGeneration;
+    _activeSessionTimer = Timer.periodic(
+      _activeSessionCheckInterval,
+      (_) => unawaited(_checkActiveSession(generation)),
+    );
+  }
+
+  void _stopActiveSessionChecks() {
+    _sessionGeneration++;
+    _activeSessionTimer?.cancel();
+    _activeSessionTimer = null;
+  }
+
+  Future<void> _checkActiveSession(int generation) async {
+    if (_activeSessionCheckRunning) return;
+    final current = state.valueOrNull;
+    if (current is! AuthAuthenticated) return;
+
+    _activeSessionCheckRunning = true;
+    try {
+      final repo = ref.read(authRepositoryProvider);
+      final user = await repo.getCurrentUser();
+      if (generation != _sessionGeneration) return;
+
+      if (user == null) {
+        _stopActiveSessionChecks();
+        state = const AsyncValue.data(AuthUnauthenticated());
+      } else if (!user.isActive) {
+        await _endDisabledSession(repo, generation, StackTrace.current);
+      } else if (user != current.user) {
+        state = AsyncValue.data(AuthAuthenticated(user));
+      }
+    } on AuthFailure catch (failure, stackTrace) {
+      if (generation != _sessionGeneration) return;
+      if (failure.code == AuthErrorCode.accountDisabled) {
+        await _endDisabledSession(
+          ref.read(authRepositoryProvider),
+          generation,
+          stackTrace,
+        );
+      } else if (kDebugMode) {
+        debugPrint('Active session check failed: $failure');
+      }
+    } catch (error, stackTrace) {
+      if (kDebugMode) {
+        debugPrint('Active session check failed: $error\n$stackTrace');
+      }
+    } finally {
+      _activeSessionCheckRunning = false;
+    }
+  }
+
+  Future<void> _endDisabledSession(
+    AuthRepository repo,
+    int generation,
+    StackTrace stackTrace,
+  ) async {
+    try {
+      await repo.signOut(reason: 'ACCOUNT_DISABLED');
+    } catch (error, signOutStackTrace) {
+      if (kDebugMode) {
+        debugPrint(
+          'Sign-out after account deactivation failed: '
+          '$error\n$signOutStackTrace',
+        );
+      }
+    }
+
+    if (generation != _sessionGeneration) return;
+    _stopActiveSessionChecks();
+    state = AsyncValue.error(
+      const AuthFailure(AuthErrorCode.accountDisabled),
+      stackTrace,
+    );
+  }
 }
 
 final authProvider = AsyncNotifierProvider<AuthNotifier, AuthSessionState>(
@@ -144,6 +244,7 @@ final authProvider = AsyncNotifierProvider<AuthNotifier, AuthSessionState>(
 /// Convenience provider for the currently authenticated [AppUser], or `null`.
 final currentUserProvider = Provider<AppUser?>((ref) {
   final authState = ref.watch(authProvider);
+  if (authState.isLoading || authState.hasError) return null;
   final value = authState.valueOrNull;
   if (value is AuthAuthenticated) {
     return value.user;
